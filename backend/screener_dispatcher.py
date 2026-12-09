@@ -101,6 +101,12 @@ def get_config(logic, timeframe, params):
             'min_periods_old': params.get('min_periods_old', 20),
         })
 
+    if logic == 'pullback' and 'max_spell_candles' in params:
+        cap = params['max_spell_candles']
+        if type(cap) is not int or cap < 1:
+            raise ValueError('Pullback spell duration cap must be a positive whole number')
+        config['max_spell_candles'] = cap
+
     return config
 
 
@@ -126,7 +132,7 @@ IST = timezone(timedelta(hours=5, minutes=30))
 STRATEGIES = {'breakout': BreakoutScreener, 'pullback': PullbackScreener}
 SCHEDULE_DEFAULTS = {
     'breakout': {'max_failed_attempts': 0, 'fresh_confirmed_bars': 3},
-    'pullback': {'max_brief_crosses': 3},
+    'pullback': {'max_brief_crosses': 3, 'max_spell_candles': 3},
 }
 
 # Saved presets and matching dated overrides take precedence.

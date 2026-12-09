@@ -36,6 +36,7 @@ class PullbackScreener:
         self.proximity_low_pct = config.get('proximity_low_pct', 0.0)
         self.proximity_high_pct = config.get('proximity_high_pct', 2.0)
         self.min_turnover = config.get('min_turnover', 10_000_000)
+        self.max_spell_candles = config.get('max_spell_candles')
         self.max_brief_crosses = config.get('max_brief_crosses', 5)
         self.min_periods_old = config.get('min_periods_old', 20)
 
@@ -127,6 +128,10 @@ class PullbackScreener:
             if num_crosses > self.max_brief_crosses:
                 check['status'] = 'crosses'
                 return False, f"Crossed below AVWAP {num_crosses} times", 0, max_consec
+
+            if self.max_spell_candles is not None and max_consec > self.max_spell_candles:
+                check['status'] = 'spell_too_long'
+                return False, f"Longest spell below AVWAP: {max_consec} candles", 0, max_consec
 
             if self.proximity_low_pct <= dist <= self.proximity_high_pct:
                 check['status'] = 'turnover'

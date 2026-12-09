@@ -26,6 +26,9 @@ def _pullback_tier(check, config):
     low, high = config['proximity_low_pct'], config['proximity_high_pct']
     crosses = check['crosses']
     limit = config['max_brief_crosses']
+    duration_cap = config.get('max_spell_candles')
+    if duration_cap is not None and check.get('longest_below', float('inf')) > duration_cap:
+        return None
     if not low <= dist <= high + 1:
         return None
     if crosses <= limit:
