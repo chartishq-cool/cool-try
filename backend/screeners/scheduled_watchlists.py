@@ -30,8 +30,6 @@ def _pullback_tier(check, config):
         return None
     if crosses <= limit:
         return 0 if dist <= high else 1
-    if crosses == limit + 1:
-        return 2
     return None
 
 
@@ -54,10 +52,8 @@ def scheduled_watchlists(logic, screener, config):
     else:
         tier_for = _pullback_tier
         low, high = config['proximity_low_pct'], config['proximity_high_pct']
-        limit = config['max_brief_crosses']
         labels = [f'Strict pullback · {low:g}% to {high:g}%',
-                  f'Near AVWAP · above {high:g}% through {high + 1:g}%',
-                  f'One extra cross · {limit + 1} spells below AVWAP']
+                  f'Near AVWAP · above {high:g}% through {high + 1:g}%']
 
     groups = [[] for _ in labels]
     for symbol, diagnostic in sorted(screener.diagnostics.items()):

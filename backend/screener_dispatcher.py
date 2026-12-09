@@ -132,6 +132,7 @@ SCHEDULE_DEFAULTS = {
 # Saved presets and matching dated overrides take precedence.
 SCHEDULE_TIMEFRAME_DEFAULTS = {
     ('weekly', 'breakout'): {'sustain_periods': 2},
+    ('weekly', 'pullback'): {'min_periods_old': 5},
 }
 
 
