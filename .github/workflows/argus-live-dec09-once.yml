@@ -1,0 +1,52 @@
+name: ARGUS live NSE on demand
+run-name: ARGUS live - Daily and Weekly NSE
+on:
+  push:
+    branches: [argus-live-dec09-once]
+    paths: ['.github/workflows/argus-live-dec09-once.yml']
+permissions:
+  contents: write
+jobs:
+  scan:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        timeframe: [daily, weekly]
+    name: Live NSE ${{ matrix.timeframe }} breakout and pullback
+    env:
+      SCAN_ID: ${{ github.run_id }}-${{ matrix.timeframe }}
+      SCAN_TIMEFRAME: ${{ matrix.timeframe }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: python -m pip install -r backend/requirements.txt
+      - name: Run scans and send Telegram results
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
+            echo "Telegram is not configured."
+            exit 1
+          fi
+          python backend/screener_dispatcher.py --market NSE --logic scheduled --timeframe "$SCAN_TIMEFRAME" --job-id "$SCAN_ID"
+      - name: Publish run reports to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            git reset --mixed FETCH_HEAD
+            git add -f -- "backend/results/runs/$SCAN_ID-breakout" "backend/results/runs/$SCAN_ID-pullback"
+            if git diff --cached --quiet; then exit 0; fi
+            git commit -m "Publish live ARGUS scan $SCAN_ID"
+            if git push origin HEAD:main; then exit 0; fi
+            sleep "$((attempt * 2))"
+          done
+          exit 1
