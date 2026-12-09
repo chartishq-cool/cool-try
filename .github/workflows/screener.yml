@@ -13,11 +13,6 @@ on:
           - daily
           - weekly
         required: true
-      send_telegram:
-        description: Send live Telegram alerts and publish results (unchecked is a dry run)
-        type: boolean
-        required: false
-        default: false
   schedule:
     - cron: '30 23 * * 0-4'   # 5:00 AM IST weekdays, both daily strategies
     - cron: '45 23 * * 0-4'   # 5:15 AM IST weekdays, both weekly strategies
@@ -38,8 +33,8 @@ jobs:
       - run: python -m pip install -r backend/requirements.txt
       - name: Run screener
         env:
-          TELEGRAM_BOT_TOKEN: ${{ (github.event_name != 'workflow_dispatch' || inputs.send_telegram) && secrets.TELEGRAM_BOT_TOKEN || '' }}
-          TELEGRAM_CHAT_ID: ${{ (github.event_name != 'workflow_dispatch' || inputs.send_telegram) && secrets.TELEGRAM_CHAT_ID || '' }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           EVENT: ${{ github.event_name }}
           SCHEDULE: ${{ github.event.schedule }}
           SCAN_ID: ${{ github.event.client_payload.jobId || github.run_id }}
@@ -47,21 +42,15 @@ jobs:
           LOGIC: ${{ github.event.client_payload.logic }}
           TIMEFRAME: ${{ github.event.client_payload.timeframe }}
           MANUAL_TIMEFRAME: ${{ inputs.timeframe }}
-          SEND_TELEGRAM: ${{ inputs.send_telegram }}
           PARAMS: ${{ github.event.client_payload.params }}
         run: |
           if [ "$EVENT" = workflow_dispatch ]; then
-            if [ "$SEND_TELEGRAM" = true ]; then
-              if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
-                echo "Telegram is not configured for this repository."
-                exit 1
-              fi
-              python backend/screener_dispatcher.py --market NSE --logic scheduled \
-                --timeframe "$MANUAL_TIMEFRAME" --job-id "$SCAN_ID"
-            else
-              python backend/screener_dispatcher.py --market NSE --logic scheduled \
-                --timeframe "$MANUAL_TIMEFRAME" --job-id "$SCAN_ID" --dry-run
+            if [ -z "$TELEGRAM_BOT_TOKEN" ] || [ -z "$TELEGRAM_CHAT_ID" ]; then
+              echo "Telegram is not configured for this repository."
+              exit 1
             fi
+            python backend/screener_dispatcher.py --market NSE --logic scheduled \
+              --timeframe "$MANUAL_TIMEFRAME" --job-id "$SCAN_ID"
             exit $?
           fi
           if [ "$EVENT" = schedule ]; then
@@ -74,7 +63,6 @@ jobs:
           python backend/screener_dispatcher.py --market "$MARKET" --logic "$LOGIC" \
             --timeframe "$TIMEFRAME" --params "$PARAMS" --job-id "$SCAN_ID"
       - name: Publish scan and dated CSVs
-        if: github.event_name != 'workflow_dispatch' || inputs.send_telegram
         env:
           SCAN_ID: ${{ github.event.client_payload.jobId || github.run_id }}
           EVENT: ${{ github.event_name }}
