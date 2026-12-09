@@ -44,6 +44,7 @@ class BreakoutScreener:
         self.sustain_periods = config.get('sustain_periods', 3)
         self.max_failed_attempts = config.get('max_failed_attempts', 2)
         self.min_turnover = config.get('min_turnover', 10_000_000)
+        self.fresh_confirmed_bars = config.get('fresh_confirmed_bars')
 
         self.market_suffix = self._get_market_suffix(market)
 
@@ -140,6 +141,22 @@ class BreakoutScreener:
 
         return failed_count, successful_date, failed_dates
 
+    def _fresh_break_position(self, candles):
+        """Position of a recent cross that has confirmed without a close below moving AVWAP."""
+        above = candles['Close'] > candles['AVWAP']
+        crossing = above & ~above.shift(1, fill_value=False)
+        start = max(0, len(candles) - self.fresh_confirmed_bars)
+        stop = len(candles) - self.sustain_periods
+        for pos in range(stop, start - 1, -1):
+            if not crossing.iloc[pos]:
+                continue
+            if not above.iloc[pos:pos + self.sustain_periods].all():
+                continue
+            after = candles.iloc[pos + self.sustain_periods:]
+            if (after['Close'] >= after['AVWAP']).all():
+                return pos
+        return None
+
     def _screen_stock(self, symbol, data):
         results = []
         hits = []
@@ -181,6 +198,16 @@ class BreakoutScreener:
                 if success_date is None:
                     check['status'] = 'no_sustained_breakout'
                     continue
+                if self.fresh_confirmed_bars is not None:
+                    fresh_pos = self._fresh_break_position(df_avwap)
+                    breakout_pos = (df_avwap.index.get_loc(success_date) if fresh_pos is None else fresh_pos)
+                    confirmation_index = breakout_pos + self.sustain_periods - 1
+                    check.update(
+                        breakout_date=df_avwap.index[breakout_pos].date().isoformat(),
+                        confirmation_date=df_avwap.index[confirmation_index].date().isoformat(),
+                        bars_since_confirmation=len(df_avwap) - 1 - confirmation_index,
+                        breakout_recency=('established' if fresh_pos is None else 'fresh'),
+                    )
                 if failed_count > self.max_failed_attempts:
                     check['status'] = 'failed_attempts'
                     continue
@@ -229,6 +256,14 @@ class BreakoutScreener:
                     'Ceiling Used': f"{self.ceiling*100:.0f}%",
                     'Turnover (₹)': f"{turnover:,.0f}",
                 })
+
+                if self.fresh_confirmed_bars is not None:
+                    results[-1].update({
+                        'Scan Breakout Date': check['breakout_date'],
+                        'Confirmation Date': check['confirmation_date'],
+                        'Bars Since Confirmation': check['bars_since_confirmation'],
+                        'Breakout Recency': check['breakout_recency'],
+                    })
 
                 hits.append(f"{period_label}:{'✅' if failed_count == 0 else '🔁'}")
 

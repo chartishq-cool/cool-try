@@ -37,9 +37,20 @@ def _pullback_tier(check, config):
 
 def scheduled_watchlists(logic, screener, config):
     if logic == 'breakout':
-        tier_for = _breakout_tier
+        split_recency = 'fresh_confirmed_bars' in config
+
+        def tier_for(check, settings):
+            quality = _breakout_tier(check, settings)
+            if not split_recency or quality is None:
+                return quality
+            if quality == 4:
+                return 8
+            return quality if check.get('breakout_recency') == 'fresh' else quality + 4
         labels = ['Pure breakout', 'Retry 1 · one prior failure', 'Retry 2 · two prior failures',
                   'Other configured retries', 'Pending · first break still confirming']
+        if split_recency:
+            labels = [f'{recency} · {label}' for recency in ('Fresh', 'Established')
+                      for label in labels[:-1]] + [labels[-1]]
     else:
         tier_for = _pullback_tier
         low, high = config['proximity_low_pct'], config['proximity_high_pct']
@@ -66,5 +77,5 @@ def scheduled_watchlists(logic, screener, config):
     return [
         {'label': label, 'symbols': symbols}
         for index, (label, symbols) in enumerate(zip(labels, groups))
-        if logic != 'breakout' or index != 3 or symbols
+        if logic != 'breakout' or symbols or (not split_recency and index != 3)
     ]

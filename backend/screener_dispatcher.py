@@ -88,6 +88,11 @@ def get_config(logic, timeframe, params):
             'sustain_periods': params.get('sustain_periods', 3),
             'max_failed_attempts': params.get('max_failed_attempts', 2),
         })
+        if 'fresh_confirmed_bars' in params:
+            fresh_bars = params['fresh_confirmed_bars']
+            if type(fresh_bars) is not int or fresh_bars < 1:
+                raise ValueError('Fresh confirmation window must be a positive whole number')
+            config['fresh_confirmed_bars'] = fresh_bars
     else:  # pullback
         config.update({
             'proximity_low_pct': params.get('proximity_low_pct', 0.0),
@@ -119,7 +124,15 @@ def get_anchor_periods(logic, timeframe, params):
 
 IST = timezone(timedelta(hours=5, minutes=30))
 STRATEGIES = {'breakout': BreakoutScreener, 'pullback': PullbackScreener}
-SCHEDULE_DEFAULTS = {'breakout': {'max_failed_attempts': 0}, 'pullback': {'max_brief_crosses': 3}}
+SCHEDULE_DEFAULTS = {
+    'breakout': {'max_failed_attempts': 0, 'fresh_confirmed_bars': 3},
+    'pullback': {'max_brief_crosses': 3},
+}
+
+# Saved presets and matching dated overrides take precedence.
+SCHEDULE_TIMEFRAME_DEFAULTS = {
+    ('weekly', 'breakout'): {'sustain_periods': 2},
+}
 
 
 def scheduled_params(timeframe, logic, date):
@@ -128,7 +141,12 @@ def scheduled_params(timeframe, logic, date):
     preset = presets.get(f'{timeframe}-{logic}', {})
     override = preset.get('override') or {}
     params = override.get('params') if override.get('date') == date else None
-    return {**SCHEDULE_DEFAULTS[logic], **(preset.get('defaults') or {}), **(params or {})}
+    return {
+        **SCHEDULE_DEFAULTS[logic],
+        **SCHEDULE_TIMEFRAME_DEFAULTS.get((timeframe, logic), {}),
+        **(preset.get('defaults') or {}),
+        **(params or {}),
+    }
 
 
 def prepare(logic, timeframe, params):
