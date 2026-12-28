@@ -843,7 +843,7 @@ export default function Home() {
       <nav className="argus-nav" aria-label="Argus workspace">
         <SegBtn label="Scheduled results" value="scheduled" current={panel} onClick={() => setPanel('scheduled')} />
         <SegBtn label={loading ? 'Manual scan · Running' : 'Manual scan & presets'} value="manual" current={panel} onClick={() => setPanel('manual')} />
-        <SegBtn label="Stock diagnostics" value="diagnostics" current={panel} onClick={() => openDiagnostics(activeRun?.jobId ?? results?.jobId)} />
+        <SegBtn label="Stock diagnostics" value="diagnostics" current={panel} onClick={() => openDiagnostics()} />
       </nav>
       <main style={styles.resultsPane}>
         <div style={styles.resultsPaneInner}>
@@ -1048,7 +1048,7 @@ export default function Home() {
             </div>
           </section>
           <section aria-label="Stock diagnostics" hidden={panel !== 'diagnostics'} className="argus-run-report">
-            <ScanDiagnostics key={diagnosticId ?? 'lookup'} initialId={diagnosticId} />
+            {panel === 'diagnostics' && <ScanDiagnostics key={diagnosticId ?? 'lookup'} initialId={diagnosticId} />}
           </section>
         </div>
       </main>
@@ -1109,7 +1109,7 @@ export default function Home() {
         .argus details p { color: #91AD9C; font-size: 14px; line-height: 1.7; }
         .argus details label, .argus [aria-label='Stock diagnostics'] label { display: inline-grid; gap: 8px; font-size: 14px; color: #91AD9C; max-width: 100%; }
         .argus details form, .argus [aria-label='Stock diagnostics'] form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
-        .argus details input, .argus [aria-label='Stock diagnostics'] input {
+        .argus details input, .argus [aria-label='Stock diagnostics'] input, .argus [aria-label='Stock diagnostics'] select {
           background: #141D23; border: 1px solid #213040; border-radius: 8px;
           color: #D8EEE2; padding: 10px 12px !important; min-height: 42px;
           max-width: 100%; min-width: 0; font-family: ${C.fontUI}; font-size: 14px;
@@ -1120,7 +1120,7 @@ export default function Home() {
           font-size: 14px; padding: 10px 12px !important; min-height: 42px; cursor: pointer;
         }
         .argus button:disabled { opacity: .45; cursor: not-allowed; }
-        .argus button:focus-visible, .argus summary:focus-visible, .argus input:focus-visible {
+        .argus button:focus-visible, .argus summary:focus-visible, .argus input:focus-visible, .argus select:focus-visible {
           outline: 2px solid #00FF88; outline-offset: 3px;
         }
         .argus button:hover:not(:disabled) { filter: brightness(1.15); }
@@ -1129,7 +1129,7 @@ export default function Home() {
         .argus th, .argus td { padding: 10px; border-bottom: 1px solid #213040; text-align: left; }
         @media (max-width: 600px) {
           .argus header { padding: 16px !important; }
-          .argus details label, .argus details input, .argus [aria-label='Stock diagnostics'] input { width: 100%; }
+          .argus details label, .argus details input, .argus [aria-label='Stock diagnostics'] input, .argus [aria-label='Stock diagnostics'] select { width: 100%; }
           .argus details button, .argus [aria-label='Stock diagnostics'] button { flex-grow: 1; }
         }
         @media (prefers-reduced-motion: reduce) {
