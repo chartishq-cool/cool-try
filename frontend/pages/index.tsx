@@ -1,6 +1,7 @@
 import { useState, CSSProperties, useEffect, useRef } from 'react';
 import axios from 'axios';
 import ScanDiagnostics, { Coverage } from '../components/ScanDiagnostics';
+import StockUniverse from '../components/StockUniverse';
 import type { ScanSummary } from '../lib/scan-results';
 
 interface ScanResults {
@@ -626,7 +627,7 @@ export default function Home() {
   const [scheduledUnavailable, setScheduledUnavailable] = useState(false);
   const [manualUnavailable, setManualUnavailable] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [panel, setPanel] = useState<'scheduled' | 'manual' | 'diagnostics'>('scheduled');
+  const [panel, setPanel] = useState<'scheduled' | 'manual' | 'diagnostics' | 'universe'>('scheduled');
   const [selectedSlot, setSelectedSlot] = useState('daily-breakout');
   const [diagnosticId, setDiagnosticId] = useState<string | undefined>();
   const [dashboardRevision, setDashboardRevision] = useState(0);
@@ -844,6 +845,7 @@ export default function Home() {
         <SegBtn label="Scheduled results" value="scheduled" current={panel} onClick={() => setPanel('scheduled')} />
         <SegBtn label={loading ? 'Manual scan · Running' : 'Manual scan & presets'} value="manual" current={panel} onClick={() => setPanel('manual')} />
         <SegBtn label="Stock diagnostics" value="diagnostics" current={panel} onClick={() => openDiagnostics()} />
+        <SegBtn label="Stock universe" value="universe" current={panel} onClick={() => setPanel('universe')} />
       </nav>
       <main style={styles.resultsPane}>
         <div style={styles.resultsPaneInner}>
@@ -1046,6 +1048,9 @@ export default function Home() {
                   <p className="argus-feed-note">{dashboardLoading ? 'Loading…' : 'Run a scan to view results.'}</p>}
               </div>
             </div>
+          </section>
+          <section aria-label="Stock universe" hidden={panel !== 'universe'}>
+            {panel === 'universe' && <StockUniverse />}
           </section>
           <section aria-label="Stock diagnostics" hidden={panel !== 'diagnostics'} className="argus-run-report">
             {panel === 'diagnostics' && <ScanDiagnostics key={diagnosticId ?? 'lookup'} initialId={diagnosticId} />}
