@@ -1,7 +1,20 @@
 name: Refresh stock lists
 
 on:
+  schedule:
+    - cron: '0 20 * * 0-4'     # Mon–Fri 01:30 IST: NSE before the 05:00 scans
+    - cron: '15 20 * * 6'      # Sunday 01:45 IST: BSE, NASDAQ and NYSE
   workflow_dispatch:
+    inputs:
+      scope:
+        description: Exchange lists to refresh
+        type: choice
+        options:
+          - ALL
+          - NSE
+          - OTHERS
+        default: ALL
+        required: true
 
 permissions:
   contents: write
@@ -13,6 +26,7 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -21,18 +35,41 @@ jobs:
       - run: python -m pip install requests
       - id: refresh
         continue-on-error: true
-        run: python backend/refresh_universe.py
-      - name: Publish refreshed lists
+        env:
+          SCHEDULE: ${{ github.event.schedule }}
+          SCOPE: ${{ inputs.scope }}
         run: |
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            case "$SCHEDULE" in
+              '0 20 * * 0-4') SCOPE=NSE ;;
+              '15 20 * * 6') SCOPE=OTHERS ;;
+              *) echo 'Unexpected schedule'; exit 1 ;;
+            esac
+          fi
+          python backend/refresh_universe.py --scope "$SCOPE" --manifest "$RUNNER_TEMP/argus-universe-files"
+      - name: Publish refreshed lists and last-attempt status
+        run: |
+          manifest="$RUNNER_TEMP/argus-universe-files"
+          if [ ! -s "$manifest" ]; then echo 'No generated files to publish'; exit 1; fi
+          mapfile -t files < "$manifest"
+          for file in "${files[@]}"; do
+            if ! [[ "$file" =~ ^backend/stock_lists/(nse|bse|nasdaq|nyse)_(latest|status)\.json$ ]]; then
+              echo 'Unexpected path in refresh manifest'; exit 1
+            fi
+          done
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           branch="$GITHUB_REF_NAME"
+          original=$(git rev-parse HEAD)
           for attempt in 1 2 3 4 5; do
             git fetch origin "$branch"
+            # Keep unrelated concurrent scan commits and never overwrite a newer
+            # stock-list update made after this job checked out the repository.
+            if ! git diff --quiet "$original" FETCH_HEAD -- "${files[@]}"; then
+              echo 'Stock lists changed during refresh; preserving the newer files'
+              exit 1
+            fi
             git reset --mixed FETCH_HEAD
-            shopt -s nullglob
-            files=(backend/stock_lists/*_latest.json)
-            if [ "${#files[@]}" = 0 ]; then exit 0; fi
             git add -f -- "${files[@]}"
             if git diff --cached --quiet; then exit 0; fi
             git commit -m 'Refresh ARGUS exchange stock lists'
