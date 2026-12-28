@@ -6,9 +6,12 @@ export type ScanSummary = {
   market: string;
   timeframe: string;
   csv_file: string;
+  /** Published Telegram-style categories; older runs may omit them. */
+  watchlists?: { label: string; symbols: string[] }[];
+  latest_candle_dates?: Record<string, number>;
   coverage: {
     requested: number; evaluated: number; skipped: number; incomplete_checks: number;
-    incomplete_candle?: number; recovered_symbols?: number;
+    incomplete_candle?: number; recovered_symbols?: number; insufficient_history?: number;
     nse_recovered_symbols?: number;
   };
   settings: Record<string, number | number[] | string>;

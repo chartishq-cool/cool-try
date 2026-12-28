@@ -1,6 +1,6 @@
 import { useState, CSSProperties, useEffect, useRef } from 'react';
 import axios from 'axios';
-import ScanDiagnostics from '../components/ScanDiagnostics';
+import ScanDiagnostics, { Coverage } from '../components/ScanDiagnostics';
 import type { ScanSummary } from '../lib/scan-results';
 
 interface ScanResults {
@@ -40,6 +40,7 @@ const C = {
   redBorder:    'rgba(255, 68, 102, 0.25)',
   fontDisplay:  "'Syne', sans-serif",
   fontMono:     "'Space Mono', monospace",
+  fontUI:       '"Segoe UI", system-ui, -apple-system, Arial, sans-serif',
 };
 
 // ─── Dynamic anchor defaults per timeframe ───────────────────────────────────
@@ -54,14 +55,14 @@ const styles: Record<string, CSSProperties> = {
   // ── Root: full viewport, no outer scroll ───────────────────────────────────
   page: {
     minHeight: '100vh', backgroundColor: C.bgVoid, color: C.textPrimary,
-    fontFamily: C.fontMono, fontSize: '13px', lineHeight: 1.6,
+    fontFamily: C.fontUI, fontSize: '15px', lineHeight: 1.6,
   },
 
   // ── Top bar ────────────────────────────────────────────────────────────────
   topbar: {
     display: 'flex', alignItems: 'center', justifyContent: 'space-between',
     flexWrap: 'wrap', gap: '16px', padding: '20px clamp(16px, 4vw, 40px)',
-    maxWidth: '1100px', margin: '0 auto',
+    maxWidth: '1440px', margin: '0 auto',
   },
   topbarLeft: {
     display: 'flex',
@@ -78,11 +79,11 @@ const styles: Record<string, CSSProperties> = {
     letterSpacing: '-0.02em', color: C.textPrimary,
   },
   logoSub: {
-    fontSize: '12px', color: C.textSecondary,
+    fontSize: '13px', color: C.textSecondary,
   },
   topbarRight: {
     display: 'flex', alignItems: 'center', flexWrap: 'wrap',
-    gap: '8px', fontSize: '12px', color: C.textSecondary,
+    gap: '8px', fontSize: '14px', color: C.textSecondary,
   },
   statusDot: {
     width: '6px', height: '6px', borderRadius: '50%',
@@ -92,8 +93,8 @@ const styles: Record<string, CSSProperties> = {
   // ── Params bar: fixed, never scrolls ──────────────────────────────────────
   paramsBar: {
     backgroundColor: C.bgSurface, border: `1px solid ${C.borderStd}`,
-    borderRadius: '10px', padding: '20px', margin: '4px auto 0',
-    maxWidth: '1100px', width: 'calc(100% - 32px)', boxSizing: 'border-box',
+    borderRadius: '10px', padding: '20px', margin: '0 auto',
+    maxWidth: '1440px', width: '100%', boxSizing: 'border-box',
   },
 
   // Row 1: market / logic / timeframe / anchor / turnover / run
@@ -119,8 +120,8 @@ const styles: Record<string, CSSProperties> = {
   },
 
   paramLabel: {
-    fontSize: '12px', fontWeight: 400, color: C.textSecondary,
-    fontFamily: C.fontMono,
+    fontSize: '14px', fontWeight: 500, color: C.textSecondary,
+    fontFamily: C.fontUI,
   },
 
   // ── Inline segment control ─────────────────────────────────────────────────
@@ -132,8 +133,8 @@ const styles: Record<string, CSSProperties> = {
 
   segBtn: {
     padding: '8px 10px', border: 'none', borderRadius: '6px',
-    backgroundColor: 'transparent', color: C.textSecondary, fontSize: '12px',
-    fontFamily: C.fontMono, fontWeight: 700, cursor: 'pointer',
+    backgroundColor: 'transparent', color: C.textSecondary, fontSize: '14px',
+    fontFamily: C.fontUI, minHeight: '42px', fontWeight: 700, cursor: 'pointer',
     transition: 'background-color 150ms ease, color 150ms ease',
   },
   segBtnActive: {
@@ -150,7 +151,7 @@ const styles: Record<string, CSSProperties> = {
   inputInline: {
     padding: '9px 12px', backgroundColor: C.bgRaised,
     border: `1px solid ${C.borderStd}`, borderRadius: '8px',
-    color: C.textPrimary, fontSize: '13px', fontFamily: C.fontMono,
+    color: C.textPrimary, fontSize: '14px', fontFamily: C.fontUI,
     outline: 'none', width: '200px', maxWidth: '100%', height: '42px',
     transition: 'border-color 150ms ease, box-shadow 150ms ease', boxSizing: 'border-box',
   },
@@ -161,7 +162,7 @@ const styles: Record<string, CSSProperties> = {
   // ── Run button inside params bar ───────────────────────────────────────────
   runButtonBar: {
     padding: '10px 20px', backgroundColor: C.green, color: C.bgVoid,
-    border: 'none', borderRadius: '8px', fontSize: '13px', fontFamily: C.fontMono,
+    border: 'none', borderRadius: '8px', fontSize: '14px', fontFamily: C.fontUI,
     fontWeight: 700, cursor: 'pointer', transition: 'opacity 150ms ease',
     display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', minHeight: '42px',
   },
@@ -178,7 +179,7 @@ const styles: Record<string, CSSProperties> = {
   },
   resultsPaneInner: {
     display: 'flex', flexDirection: 'column', gap: '16px',
-    maxWidth: '1100px', margin: '0 auto',
+    maxWidth: '1440px', margin: '0 auto',
   },
 
   // ── Panel (card style used in results) ────────────────────────────────────
@@ -288,7 +289,7 @@ const styles: Record<string, CSSProperties> = {
     fontVariantNumeric: 'tabular-nums',
   },
   loadingTimeSub: {
-    fontSize: '12px', color: C.textSecondary,
+    fontSize: '13px', color: C.textSecondary,
   },
 
   // ── Error ──────────────────────────────────────────────────────────────────
@@ -304,10 +305,10 @@ const styles: Record<string, CSSProperties> = {
     letterSpacing: 0,
   },
   errorText: {
-    fontSize: '12px',
+    fontSize: '14px',
     color: C.red,
     lineHeight: '1.6',
-    fontFamily: C.fontMono,
+    fontFamily: C.fontUI,
   },
 
   // ── Results stats ──────────────────────────────────────────────────────────
@@ -392,8 +393,8 @@ const styles: Record<string, CSSProperties> = {
   actionButton: {
     padding: '11px 16px', backgroundColor: 'transparent',
     border: 'none', borderTop: `1px solid ${C.borderDim}`, color: C.textSecondary,
-    fontSize: '11px', fontFamily: C.fontMono, fontWeight: 700,
-    letterSpacing: '0.1em', textTransform: 'uppercase', cursor: 'pointer',
+    fontSize: '14px', fontFamily: C.fontUI, fontWeight: 600,
+    letterSpacing: 0, textTransform: 'none', cursor: 'pointer',
     display: 'flex', alignItems: 'center', justifyContent: 'center',
     gap: '8px', transition: 'color 150ms ease',
   },
@@ -495,6 +496,103 @@ function loadLastScan(): { results: ScanResults; market: string; logic: string; 
   }
 }
 
+// ─── Published result presentation (never recalculates scanner signals) ───────
+type WatchlistGroup = { label: string; symbols: string[] };
+const unique = (symbols: string[]) => Array.from(new Set(symbols));
+const count = (n?: number) => typeof n === 'number' && Number.isFinite(n) ? n.toLocaleString('en-IN') : '—';
+function reportGroups(scan: ScanResults): { groups: WatchlistGroup[]; published: boolean } {
+  const watchlists = scan.summary?.watchlists;
+  const valid = Array.isArray(watchlists) && watchlists.every(group =>
+    group && typeof group.label === 'string' && Array.isArray(group.symbols) && group.symbols.every(symbol => typeof symbol === 'string'));
+  if (!valid || (!watchlists.length && scan.symbols.length)) return { published: false, groups: [{ label: 'Main result', symbols: unique(scan.symbols) }] };
+  const groups = watchlists.map(group => ({ label: group.label, symbols: unique(group.symbols) }));
+  const covered = new Set(groups.flatMap(group => group.symbols));
+  const remaining = unique(scan.symbols).filter(symbol => !covered.has(symbol));
+  if (remaining.length) groups.push({ label: 'Main results outside published categories', symbols: remaining });
+  return { groups, published: true };
+}
+function runTime(scan: ScanResults) {
+  const ts = scan.startedAt ?? (/^\d{13}-/.test(scan.jobId ?? '') ? Number(scan.jobId?.split('-')[0]) : undefined);
+  const date = ts === undefined ? null : new Date(ts);
+  return date && Number.isFinite(date.getTime()) ? new Intl.DateTimeFormat('en-IN', {
+    timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit',
+  }).format(date) + ' IST' : 'Run time unavailable';
+}
+function candleDates(scan: ScanResults) {
+  return Object.entries(scan.summary?.latest_candle_dates ?? {}).filter(([day, n]) => /^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isSafeInteger(n) && n >= 0)
+    .sort(([a], [b]) => b.localeCompare(a));
+}
+function RunCard({ title, scan, selected, loading, unavailable, onSelect }: {
+  title: string; scan: ScanResults | null; selected: boolean; loading: boolean; unavailable: boolean; onSelect: () => void;
+}) {
+  const report = scan ? reportGroups(scan) : null;
+  const total = report ? unique(report.groups.flatMap(group => group.symbols)).length : 0;
+  const coverage = scan?.summary?.coverage;
+  const dates = scan ? candleDates(scan) : [];
+  return <article className="argus-run-card" style={{ borderColor: selected ? C.borderAccent : C.borderStd }}>
+    <div className="argus-card-head"><h3>{title}</h3><span className="argus-status-chip">{scan ? unavailable ? 'Last loaded' : 'Published' : loading ? 'Checking' : unavailable ? 'Unavailable' : 'Not published'}</span></div>
+    {scan ? <>
+      <div className="argus-card-total"><strong>{count(total)}</strong> <span>{report?.published ? 'unique published matches' : 'main matches'}</span></div>
+      {report?.published && <div className="argus-muted">Main result: {count(scan.total)} · {count(report.groups.length)} categories</div>}
+      <div className="argus-muted">Run: {runTime(scan)}</div>
+      {coverage && <div>{count(coverage.evaluated)} / {count(coverage.requested)} evaluated · {count(coverage.skipped)} skipped</div>}
+      <div className="argus-muted">{dates.length ? `Candle dates: ${dates.slice(0, 2).map(([day, n]) => `${day} (${count(n)})`).join(' · ')}${dates.length > 2 ? ` · +${dates.length - 2} dates` : ''}` : 'Candle date distribution unavailable'}</div>
+      {coverage && <div className="argus-muted">{count(coverage.recovered_symbols ?? 0)} recovered · {count(coverage.incomplete_checks)} incomplete lookbacks</div>}
+    </> : <p className="argus-muted">{loading ? 'Loading results…' : unavailable ? 'Feed unavailable' : 'No published result'}</p>}
+    <button type="button" aria-pressed={selected} className="argus-btn" onClick={onSelect}>{selected ? 'Selected report' : 'View full report'}</button>
+  </article>;
+}
+function RunReport({ scan, onDiagnostics }: { scan: ScanResults; onDiagnostics: (id?: string) => void }) {
+  const [search, setSearch] = useState('');
+  const [feedback, setFeedback] = useState('');
+  const [fallback, setFallback] = useState('');
+  const report = reportGroups(scan);
+  const all = unique(report.groups.flatMap(group => group.symbols));
+  const matches = (symbols: string[]) => symbols.filter(symbol => symbol.toLowerCase().includes(search.trim().toLowerCase()));
+  const filtered = matches(all);
+  const dates = candleDates(scan);
+  const summary = scan.summary;
+  const safeId = scan.jobId && /^[a-z0-9-]{1,80}$/.test(scan.jobId) ? scan.jobId : undefined;
+  async function copy(symbols: string[], label: string) {
+    const values = unique(symbols);
+    const text = values.join(', ');
+    try { await navigator.clipboard.writeText(text); setFallback(''); setFeedback(`Copied ${count(values.length)} symbols · ${label}`); }
+    catch { setFallback(text); setFeedback(`Clipboard unavailable. Select and copy the symbols below · ${label}`); }
+  }
+  const renderSymbols = (symbols: string[]) => <ul className="argus-symbol-list">{symbols.map(symbol => <li key={symbol}>{symbol}</li>)}</ul>;
+  return <>
+    <p className="argus-muted">{runTime(scan)}{safeId && <span> · Scan ID <span className="argus-id">{safeId}</span></span>}</p>
+    <div className="argus-report-toolbar">
+      <label className="argus-search">Find stock <input type="search" value={search} onChange={event => setSearch(event.target.value)} placeholder="e.g. SBIN" /></label>
+      <div className="argus-report-count">{count(filtered.length)} of {count(all.length)} unique matches · Main: {count(scan.total)}</div>
+      <button className="argus-btn" type="button" disabled={!filtered.length} onClick={() => void copy(filtered, 'all displayed results')}>Copy all for TradingView</button>
+      {safeId && <a className="argus-btn" href={`/api/scan-status?jobId=${encodeURIComponent(safeId)}&download=1`} download>Download main CSV</a>}
+      <button className="argus-btn" type="button" disabled={!safeId} onClick={() => onDiagnostics(safeId)}>Check a stock</button>
+    </div>
+    <p className="argus-copy-feedback" role="status">{feedback}</p>
+    {fallback && <label>Copy these symbols<textarea className="argus-copy-fallback" readOnly value={fallback} onFocus={event => event.currentTarget.select()} /></label>}
+    {!report.published && <p className="argus-feed-note">This run contains only the main result. Supplementary published categories were not supplied.</p>}
+    <div className="argus-category-grid">
+      {report.groups.map((group, i) => {
+        const found = matches(group.symbols);
+        return <section key={`${i}-${group.label}`} className="argus-category">
+          <div className="argus-card-head"><h3>{group.label} <span className="argus-group-count">{count(found.length)}{search.trim() ? ` / ${count(group.symbols.length)}` : ''}</span></h3>
+            <button type="button" className="argus-btn" disabled={!found.length} onClick={() => void copy(found, group.label)} aria-label={`Copy ${group.label} for TradingView`}>Copy</button></div>
+          {found.length ? renderSymbols(found) : <p className="argus-muted">{group.symbols.length ? 'No matching stocks' : 'No stocks in this category'}</p>}
+        </section>;
+      })}
+    </div>
+    {report.published && <details className="argus-detail"><summary>Main result only · {count(scan.total)} stocks</summary>
+      <button className="argus-btn" type="button" disabled={!matches(scan.symbols).length} onClick={() => void copy(matches(scan.symbols), 'main result')}>Copy main result</button>
+      {renderSymbols(matches(unique(scan.symbols)))}
+    </details>}
+    {summary && <details className="argus-detail"><summary>Data coverage, candle dates and scan settings</summary>
+      {dates.length > 0 && <div><h3>Latest available candle by stock</h3><ul className="argus-date-list">{dates.map(([day, n]) => <li key={day}>{day}: {count(n)} stocks</li>)}</ul></div>}
+      {summary.coverage && summary.settings && summary.universe && <Coverage summary={summary} />}
+    </details>}
+  </>;
+}
+
 // ─── Main component ───────────────────────────────────────────────────────────
 export default function Home() {
   // ── Form state (unchanged) ─────────────────────────────────────────────────
@@ -528,17 +626,20 @@ export default function Home() {
   const [scheduledUnavailable, setScheduledUnavailable] = useState(false);
   const [manualUnavailable, setManualUnavailable] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [copyStatus, setCopyStatus] = useState<{ id?: string; ok: boolean } | null>(null);
+  const [panel, setPanel] = useState<'scheduled' | 'manual' | 'diagnostics'>('scheduled');
+  const [selectedSlot, setSelectedSlot] = useState('daily-breakout');
+  const [diagnosticId, setDiagnosticId] = useState<string | undefined>();
+  const [dashboardRevision, setDashboardRevision] = useState(0);
   const [elapsed, setElapsed] = useState(0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   useEffect(() => {
-    const request = new AbortController();
-    const saved = loadLastScan();
-    if (saved) {
-      setResults(saved.results);
-      setUsingSavedScan(true);
+    if (dashboardRevision === 0) {
+      const saved = loadLastScan();
+      if (saved) { setResults(saved.results); setUsingSavedScan(true); }
     }
+    const request = new AbortController();
+    setDashboardLoading(true);
 
     type ResultPayload = Omit<ScanResults, 'symbols' | 'total' | 'pure' | 'retry'> & {
       results: Pick<ScanResults, 'symbols' | 'total' | 'pure' | 'retry'>;
@@ -548,7 +649,7 @@ export default function Home() {
     void axios.get('/api/scan-status', { params: { dashboard: '1' }, signal: request.signal })
       .then(({ data }) => {
         if (request.signal.aborted) return;
-        setScheduledResults(data.scheduled.map(flatten));
+        if (!data.scheduledUnavailable && Array.isArray(data.scheduled)) setScheduledResults(data.scheduled.map(flatten));
         setScheduledUnavailable(data.scheduledUnavailable);
         if (!manualCompletedHere.current) {
           setManualUnavailable(data.manualUnavailable);
@@ -567,7 +668,7 @@ export default function Home() {
         if (!request.signal.aborted) setDashboardLoading(false);
       });
     return () => request.abort();
-  }, []);
+  }, [dashboardRevision]);
 
   useEffect(() => {
     if (loading) {
@@ -696,40 +797,18 @@ export default function Home() {
     pollTimer.current = setTimeout(poll, 5000);
   };
 
-  const copySymbols = async (scan: ScanResults) => {
-    try {
-      await navigator.clipboard.writeText(scan.symbols.join(', '));
-      setCopyStatus({ id: scan.jobId, ok: true });
-    } catch {
-      setCopyStatus({ id: scan.jobId, ok: false });
-    }
+  const openDiagnostics = (id?: string) => {
+    setDiagnosticId(id);
+    setPanel('diagnostics');
   };
-
-  const renderScanCard = (title: string, scan: ScanResults | null, unavailable: boolean, cached = false) => {
-    const timestamp = scan?.startedAt ?? (/^\d{13}-/.test(scan?.jobId ?? '') ? Number(scan?.jobId?.split('-')[0]) : undefined);
-    const date = timestamp === undefined ? null : new Date(timestamp);
-    const label = date && Number.isFinite(date.getTime())
-      ? new Intl.DateTimeFormat('en-IN', {
-        timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric',
-        hour: 'numeric', minute: '2-digit',
-      }).format(date) + ' IST'
-      : 'Run time unavailable';
-    const status = scan && copyStatus?.id === scan.jobId ? copyStatus : null;
-    return (
-      <article key={title} style={{ background: C.bgSurface, border: `1px solid ${C.borderStd}`, borderRadius: 10, padding: 16, display: 'grid', gap: 10, minWidth: 0 }}>
-        <h3 style={{ margin: 0, fontFamily: C.fontDisplay, fontSize: 18 }}>{title}</h3>
-        {scan ? <>
-          <div style={{ color: C.green, fontSize: 22, fontWeight: 700 }}>{scan.total} <span style={{ fontSize: 13 }}>stocks</span></div>
-          <div style={{ fontSize: 12 }}>{label}{cached && ' · Browser-saved'}</div>
-          <button type="button" disabled={!scan.symbols.length} style={styles.actionButton}
-            onClick={() => void copySymbols(scan)}>
-            {status?.ok ? 'Copied' : 'Copy for TradingView'}
-          </button>
-          {status && !status.ok && <span role="status" style={{ fontSize: 12 }}>Clipboard unavailable. Try again.</span>}
-        </> : <div style={{ fontSize: 12 }}>{dashboardLoading ? 'Loading results…' : unavailable ? 'Results unavailable' : 'No published result'}</div>}
-      </article>
-    );
-  };
+  const slots = ['daily-breakout', 'daily-pullback', 'weekly-breakout', 'weekly-pullback'];
+  const runFor = (slot: string) => scheduledResults.find((scan) =>
+    `${scan.summary?.timeframe}-${scan.strategy}` === slot) ?? null;
+  const activeRun = runFor(selectedSlot);
+  const slotTitle = (slot: string) => slot.split('-').map(part => part.charAt(0).toUpperCase() + part.slice(1)).join(' ');
+  const availableCount = slots.filter(slot => runFor(slot)).length;
+  const dashboardStatus = dashboardLoading ? 'Checking published runs…' : scheduledUnavailable
+    ? 'Scheduled feed unavailable' : `${availableCount} of 4 scheduled runs loaded`;
 
   const availableTimeframes = ['daily', 'weekly', 'monthly'];
 
@@ -752,15 +831,39 @@ export default function Home() {
           </div>
         </div>
         <div style={styles.topbarRight}>
-          <div style={styles.statusDot} />
-          <span>System Online</span>
+          <div style={{ ...styles.statusDot, backgroundColor: scheduledUnavailable ? C.red : dashboardLoading ? C.textMuted : C.green }} />
+          <span role="status">{dashboardStatus}</span>
           <span style={{ color: C.borderStd, margin: '0 6px' }}>·</span>
           <span style={{ color: C.textMuted }}>
-            {market} / {logic} / {timeframe}
+            {loading ? 'Manual scan running' : 'NSE scheduled dashboard'}
           </span>
         </div>
       </header>
 
+      <nav className="argus-nav" aria-label="Argus workspace">
+        <SegBtn label="Scheduled results" value="scheduled" current={panel} onClick={() => setPanel('scheduled')} />
+        <SegBtn label={loading ? 'Manual scan · Running' : 'Manual scan & presets'} value="manual" current={panel} onClick={() => setPanel('manual')} />
+        <SegBtn label="Stock diagnostics" value="diagnostics" current={panel} onClick={() => openDiagnostics(activeRun?.jobId ?? results?.jobId)} />
+      </nav>
+      <main style={styles.resultsPane}>
+        <div style={styles.resultsPaneInner}>
+          <section aria-label="Scheduled scans" hidden={panel !== 'scheduled'}>
+            <div className="argus-section-head">
+              <div><h1>Scheduled NSE results</h1><p>Daily and weekly AVWAP scans · published results and supplementary watchlists.</p></div>
+              <button type="button" className="argus-btn" disabled={dashboardLoading} onClick={() => setDashboardRevision(v => v + 1)}>{dashboardLoading ? 'Checking…' : 'Refresh results'}</button>
+            </div>
+            {scheduledUnavailable && <p role="status" className="argus-feed-note">The scheduled feed could not be loaded. {availableCount ? 'Showing the last results loaded in this session.' : 'Try Refresh results.'}</p>}
+            <div className="argus-run-grid">
+              {slots.map(slot => <RunCard key={slot} title={slotTitle(slot)} scan={runFor(slot)} selected={selectedSlot === slot}
+                unavailable={scheduledUnavailable} loading={dashboardLoading} onSelect={() => setSelectedSlot(slot)} />)}
+            </div>
+            <div className="argus-run-report" aria-label={`${slotTitle(selectedSlot)} details`}>
+              <h2>{slotTitle(selectedSlot)} · full report</h2>
+              {activeRun ? <RunReport key={activeRun.jobId ?? selectedSlot} scan={activeRun} onDiagnostics={openDiagnostics} /> :
+                <p className="argus-feed-note">{dashboardLoading ? 'Loading published results…' : scheduledUnavailable ? 'Published results unavailable.' : 'No published result for this scan.'}</p>}
+            </div>
+          </section>
+          <section aria-label="Manual scans and scheduled settings" hidden={panel !== 'manual'}>
       {/* ── Params bar: fixed, no scroll ────────────────────────────────────── */}
       <div style={styles.paramsBar}>
         <form onSubmit={handleRunScan}>
@@ -894,13 +997,11 @@ export default function Home() {
         </form>
       </div>
 
-      {/* ── Results pane: scrolls independently ─────────────────────────────── */}
-      <main style={styles.resultsPane}>
-        <div style={styles.resultsPaneInner}>
+            <div className="argus-manual-content">
           {market === 'NSE' && timeframe !== 'monthly' && (
             <details style={{ margin: '12px 0' }}>
               <summary>Scheduled NSE settings · {timeframe} {logic}</summary>
-              <p>Load the saved settings into the scan form, then edit the fields above. Save them as the recurring default or choose one weekday for an override.</p>
+              <p>Load the saved settings into the scan form, then edit the scan fields. Save them as the recurring default or choose one weekday for an override.</p>
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
             <label>ARGUS access key <input type="password" autoComplete="current-password" value={accessKey}
               onChange={(e) => setAccessKey(e.target.value)} disabled={loading || presetBusy} /></label>
@@ -914,29 +1015,6 @@ export default function Home() {
               {presetStatus && <p role="status">{presetStatus}</p>}
             </details>
           )}
-          <section aria-label="Scheduled scans">
-            <h2 style={{ fontFamily: C.fontDisplay, fontSize: 21, margin: '20px 0 12px' }}>Scheduled NSE scans</h2>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 12 }}>
-              {['daily', 'weekly'].flatMap((period) => ['breakout', 'pullback'].map((strategy) =>
-                renderScanCard(
-                  `${period === 'daily' ? 'Daily' : 'Weekly'} ${strategy === 'breakout' ? 'Breakout' : 'Pullback'}`,
-                  scheduledResults.find((scan) => scan.summary?.timeframe === period && scan.strategy === strategy) ?? null,
-                  scheduledUnavailable,
-                ),
-              ))}
-            </div>
-          </section>
-          <section aria-label="Manual scans">
-            <h2 style={{ fontFamily: C.fontDisplay, fontSize: 21, margin: '20px 0 12px' }}>Manual scan</h2>
-            {renderScanCard(results?.summary
-              ? `${results.summary.market} · ${results.summary.timeframe} · ${'proximity_high_pct' in results.summary.settings ? 'Pullback' : 'Breakout'}`
-              : 'Latest manual result', results, manualUnavailable, usingSavedScan)}
-          </section>
-          <details style={{ margin: '12px 0' }}>
-            <summary>Why did this stock miss?</summary>
-            <ScanDiagnostics key={results?.jobId ?? 'lookup'} initialId={results?.jobId} />
-          </details>
-
           {/* Error */}
           {error && (
             <div style={{ ...styles.errorCard, animation: 'fadeIn 0.3s ease' }}>
@@ -960,34 +1038,86 @@ export default function Home() {
             </div>
           )}
 
+              <div className="argus-run-report">
+                <h2>Latest manual result</h2>
+                {usingSavedScan && <p className="argus-feed-note">Browser-saved scan</p>}
+                {manualUnavailable && <p className="argus-feed-note">Published manual results unavailable. {results ? 'Showing available saved result.' : ''}</p>}
+                {results ? <RunReport key={results.jobId ?? 'manual'} scan={results} onDiagnostics={openDiagnostics} /> :
+                  <p className="argus-feed-note">{dashboardLoading ? 'Loading…' : 'Run a scan to view results.'}</p>}
+              </div>
+            </div>
+          </section>
+          <section aria-label="Stock diagnostics" hidden={panel !== 'diagnostics'} className="argus-run-report">
+            <ScanDiagnostics key={diagnosticId ?? 'lookup'} initialId={diagnosticId} />
+          </section>
         </div>
       </main>
       <style jsx global>{`
+        html, body { margin: 0; background: ${C.bgVoid}; }
         .argus *, .argus *::before, .argus *::after { box-sizing: border-box; }
-        .argus small { font-size: 12px; line-height: 1.7; }
+        .argus [hidden] { display: none !important; }
+        .argus small { font-size: 13px; line-height: 1.7; }
+        .argus button, .argus input, .argus select, .argus label { font-family: ${C.fontUI}; }
+        .argus label { font-size: 14px; font-weight: 500; text-transform: none; letter-spacing: 0; margin-bottom: 0; color: ${C.textSecondary}; }
+        .argus h1, .argus h2, .argus h3 { font-family: ${C.fontUI}; font-weight: 650; letter-spacing: 0; }
+        .argus h1 { font-size: clamp(24px, 2.5vw, 30px); }
+        .argus h2 { font-size: 20px; margin: 0 0 8px; }
+        .argus h3 { font-size: 16px; margin: 0; }
+        .argus-nav { display: flex; flex-wrap: wrap; gap: 8px; max-width: 1440px; margin: 0 auto; padding: 0 16px 6px; }
+        .argus-section-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+        .argus-section-head p, .argus-muted { color: ${C.textSecondary}; font-size: 14px; }
+        .argus-run-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 285px), 1fr)); gap: 12px; }
+        .argus-run-card, .argus-run-report { background: ${C.bgSurface}; border: 1px solid ${C.borderStd}; border-radius: 10px; padding: 18px; min-width: 0; }
+        .argus-run-card { display: flex; flex-direction: column; gap: 9px; }
+        .argus-run-card > button { margin-top: auto; }
+        .argus-run-card > button[aria-pressed='true'] { background: ${C.bgElevated}; color: ${C.green}; border-color: ${C.borderAccent}; }
+        .argus-card-head { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; flex-wrap: wrap; }
+        .argus-status-chip { border: 1px solid ${C.borderStd}; color: ${C.textSecondary}; border-radius: 5px; padding: 2px 7px; font-size: 12px; white-space: nowrap; }
+        .argus-card-total { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+        .argus-card-total strong { font-family: ${C.fontMono}; font-size: 28px; color: ${C.green}; font-variant-numeric: tabular-nums; }
+        .argus-card-total span { color: ${C.textPrimary}; font-size: 14px; }
+        .argus-run-report { margin-top: 18px; }
+        .argus-manual-content { display: grid; gap: 14px; margin-top: 16px; }
+        .argus-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: 9px 12px; border: 1px solid ${C.borderStd}; background: ${C.bgRaised}; color: ${C.textPrimary}; border-radius: 8px; text-decoration: none; font: 600 14px/1.3 ${C.fontUI}; cursor: pointer; text-align: center; }
+        .argus-btn:focus-visible { outline: 2px solid ${C.green}; outline-offset: 3px; }
+        .argus-report-toolbar { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; margin: 16px 0 10px; }
+        .argus-search { display: grid; gap: 5px; flex: 1 1 180px; min-width: 0; max-width: 320px; }
+        .argus-search input, .argus-copy-fallback { color: ${C.textPrimary}; background: ${C.bgRaised}; border: 1px solid ${C.borderStd}; border-radius: 8px; min-height: 42px; padding: 10px 12px; font-size: 14px; width: 100%; }
+        .argus-copy-fallback { min-height: 80px; font-family: ${C.fontMono}; }
+        .argus-report-count { align-self: center; flex: 1 1 180px; color: ${C.textSecondary}; font-size: 14px; }
+        .argus-copy-feedback { min-height: 1.5em; color: ${C.textSecondary}; font-size: 14px; margin-bottom: 6px; }
+        .argus-category-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 540px), 1fr)); align-items: start; gap: 12px; }
+        .argus-category { padding: 14px; border: 1px solid ${C.borderDim}; border-radius: 8px; min-width: 0; background: ${C.bgRaised}; }
+        .argus-group-count { color: ${C.green}; font-family: ${C.fontMono}; font-size: 14px; }
+        .argus-symbol-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 145px), 1fr)); gap: 6px; list-style: none; margin: 10px 0 0; padding: 0; }
+        .argus-symbol-list li { border: 1px solid ${C.borderDim}; border-radius: 5px; background: ${C.bgSurface}; padding: 6px 8px; font: 13px/1.4 ${C.fontMono}; overflow-wrap: anywhere; min-width: 0; }
+        .argus-feed-note { color: ${C.textSecondary}; padding: 10px 0; }
+        .argus-detail { margin-top: 14px; }
+        .argus-date-list { padding-left: 20px; margin: 8px 0 12px; }
+        .argus-id { font-family: ${C.fontMono}; font-size: 13px; overflow-wrap: anywhere; }
         .argus details {
           background: #0F161B; border: 1px solid #213040;
           border-radius: 10px; padding: 16px;
         }
         .argus summary {
-          cursor: pointer; font-family: 'Syne', sans-serif;
-          font-size: 18px; font-weight: 700; color: #D8EEE2;
+          cursor: pointer; font-family: ${C.fontUI};
+          font-size: 17px; font-weight: 650; color: #D8EEE2;
           overflow-wrap: anywhere;
         }
         .argus details[open] > summary { margin-bottom: 16px; }
-        .argus details h2 { font-family: 'Syne', sans-serif; font-size: 18px; }
-        .argus details p { color: #91AD9C; font-size: 12px; line-height: 1.7; }
-        .argus details label { display: inline-grid; gap: 8px; font-size: 12px; color: #91AD9C; max-width: 100%; }
-        .argus details form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
-        .argus details input {
+        .argus details h2 { font-family: ${C.fontUI}; font-size: 18px; }
+        .argus details p { color: #91AD9C; font-size: 14px; line-height: 1.7; }
+        .argus details label, .argus [aria-label='Stock diagnostics'] label { display: inline-grid; gap: 8px; font-size: 14px; color: #91AD9C; max-width: 100%; }
+        .argus details form, .argus [aria-label='Stock diagnostics'] form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+        .argus details input, .argus [aria-label='Stock diagnostics'] input {
           background: #141D23; border: 1px solid #213040; border-radius: 8px;
           color: #D8EEE2; padding: 10px 12px !important; min-height: 42px;
-          max-width: 100%; min-width: 0; font-family: 'Space Mono', monospace; font-size: 13px;
+          max-width: 100%; min-width: 0; font-family: ${C.fontUI}; font-size: 14px;
         }
-        .argus details button {
+        .argus details button, .argus [aria-label='Stock diagnostics'] button {
           background: #141D23; border: 1px solid #213040; border-radius: 8px;
-          color: #D8EEE2; font-family: 'Space Mono', monospace;
-          font-size: 12px; padding: 10px 12px !important; min-height: 42px; cursor: pointer;
+          color: #D8EEE2; font-family: ${C.fontUI};
+          font-size: 14px; padding: 10px 12px !important; min-height: 42px; cursor: pointer;
         }
         .argus button:disabled { opacity: .45; cursor: not-allowed; }
         .argus button:focus-visible, .argus summary:focus-visible, .argus input:focus-visible {
@@ -995,12 +1125,12 @@ export default function Home() {
         }
         .argus button:hover:not(:disabled) { filter: brightness(1.15); }
         .argus details section { min-width: 0; overflow-x: auto; }
-        .argus table { border-collapse: collapse; font-size: 12px; }
+        .argus table { border-collapse: collapse; font-size: 14px; }
         .argus th, .argus td { padding: 10px; border-bottom: 1px solid #213040; text-align: left; }
         @media (max-width: 600px) {
           .argus header { padding: 16px !important; }
-          .argus details label, .argus details input { width: 100%; }
-          .argus details button { flex-grow: 1; }
+          .argus details label, .argus details input, .argus [aria-label='Stock diagnostics'] input { width: 100%; }
+          .argus details button, .argus [aria-label='Stock diagnostics'] button { flex-grow: 1; }
         }
         @media (prefers-reduced-motion: reduce) {
           .argus *, .argus *::before, .argus *::after {
