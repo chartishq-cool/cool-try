@@ -1086,8 +1086,8 @@ export default function Home() {
         .argus-copy-fallback { min-height: 80px; font-family: ${C.fontMono}; }
         .argus-report-count { align-self: center; flex: 1 1 180px; color: ${C.textSecondary}; font-size: 14px; }
         .argus-copy-feedback { min-height: 1.5em; color: ${C.textSecondary}; font-size: 14px; margin-bottom: 6px; }
-        .argus-category-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 540px), 1fr)); align-items: start; gap: 12px; }
-        .argus-category { padding: 14px; border: 1px solid ${C.borderDim}; border-radius: 8px; min-width: 0; background: ${C.bgRaised}; }
+        .argus-category-grid { column-width: 540px; column-count: 2; column-gap: 12px; }
+        .argus-category { display: inline-block; width: 100%; vertical-align: top; break-inside: avoid; margin: 0 0 12px; padding: 14px; border: 1px solid ${C.borderDim}; border-radius: 8px; min-width: 0; background: ${C.bgRaised}; }
         .argus-group-count { color: ${C.green}; font-family: ${C.fontMono}; font-size: 14px; }
         .argus-symbol-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 145px), 1fr)); gap: 6px; list-style: none; margin: 10px 0 0; padding: 0; }
         .argus-symbol-list li { border: 1px solid ${C.borderDim}; border-radius: 5px; background: ${C.bgSurface}; padding: 6px 8px; font: 13px/1.4 ${C.fontMono}; overflow-wrap: anywhere; min-width: 0; }
