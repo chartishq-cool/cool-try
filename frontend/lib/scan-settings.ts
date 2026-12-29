@@ -43,12 +43,14 @@ export function settingsError(logic: string, timeframe: string, params: unknown)
   }
 }
 
+// Keep exposed defaults aligned with backend/screener_dispatcher.py
+// get_config(), SCHEDULE_DEFAULTS and SCHEDULE_TIMEFRAME_DEFAULTS.
 export function scheduledDefaults(logic: string, timeframe: string) {
   const base = {
     min_turnover: 10000000,
     anchor_periods: timeframe === 'daily' ? [180, 365, 550, 730, 900] : [52, 104, 156, 208, 260],
   };
   return logic === 'breakout'
-    ? { ...base, tolerance_below_avwap: 0.05, ceiling: 0.10, sustain_periods: 3, max_failed_attempts: 0 }
-    : { ...base, proximity_low_pct: 0, proximity_high_pct: 2, max_brief_crosses: 3, min_periods_old: 20 };
+    ? { ...base, tolerance_below_avwap: 0.05, ceiling: 0.10, sustain_periods: timeframe === 'weekly' ? 2 : 3, max_failed_attempts: 0 }
+    : { ...base, proximity_low_pct: 0, proximity_high_pct: 2, max_brief_crosses: 3, min_periods_old: timeframe === 'weekly' ? 5 : 20 };
 }

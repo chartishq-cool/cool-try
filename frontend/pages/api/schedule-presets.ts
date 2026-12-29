@@ -9,6 +9,17 @@ type Preset = {
   override?: { date: string; params: Record<string, unknown> };
 };
 
+// These scheduled-only backend controls aren't editable in the form. Preserve
+// explicit existing values when saving visible fields, without exposing new inputs.
+function preserveUnexposed(
+  logic: string, previous: Record<string, unknown> | undefined, params: Record<string, unknown>,
+) {
+  const hidden = logic === 'breakout' ? 'fresh_confirmed_bars' : 'max_spell_candles';
+  return previous && Object.prototype.hasOwnProperty.call(previous, hidden)
+    ? { [hidden]: previous[hidden], ...params }
+    : params;
+}
+
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'GET' && req.method !== 'PUT') return res.status(405).end();
@@ -49,8 +60,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (req.method === 'GET') {
       return res.json({ defaults: { ...defaults, ...preset.defaults }, override: preset.override });
     }
-    if (mode === 'default') preset.defaults = params;
-    if (mode === 'override') preset.override = { date, params };
+    if (mode === 'default') preset.defaults = preserveUnexposed(logic, preset.defaults, params);
+    if (mode === 'override') preset.override = {
+      date, params: preserveUnexposed(logic, preset.override && preset.override.date === date ? preset.override.params : undefined, params),
+    };
     if (mode === 'clear') delete preset.override;
     presets[key] = preset;
     await axios.put(url, {
