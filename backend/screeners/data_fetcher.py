@@ -21,7 +21,7 @@ from typing import Iterable
 from dateutil.relativedelta import relativedelta
 import pandas as pd
 import yfinance as yf
-from screeners.nse_daily import load_nse_daily_sessions
+from screeners.nse_daily import load_nse_daily_sessions, load_nse_weekly_sessions
 
 PRICE_COLUMNS = ['Open', 'High', 'Low', 'Close', 'Adj Close']
 REQUIRED_COLUMNS = [*PRICE_COLUMNS, 'Volume']
@@ -39,6 +39,7 @@ class HistoryWindow:
     end: datetime
     interval: str
     daily_cutoff: date | None = None
+    weekly_cutoff: date | None = None
 
 
 @dataclass
@@ -68,7 +69,8 @@ def get_history_window(timeframe, anchor_periods, *, end=None, completed_session
         raise ValueError(f"Unsupported timeframe: {timeframe}")
 
     daily_cutoff = end.date() if timeframe == 'daily' and completed_sessions_only else None
-    return HistoryWindow(start=start, end=end, interval=interval, daily_cutoff=daily_cutoff)
+    weekly_cutoff = end.date() if timeframe == 'weekly' and completed_sessions_only else None
+    return HistoryWindow(start=start, end=end, interval=interval, daily_cutoff=daily_cutoff, weekly_cutoff=weekly_cutoff)
 
 
 def _clean_history(data, *, daily_cutoff=None):
@@ -133,7 +135,96 @@ def _extract_symbol_frame(downloaded, symbol, symbol_count):
     return data
 
 
+def _check_weekly_symbol(raw, symbol, window, nse):
+    # Weekly bars are labeled by Monday, not by the last contributing session.
+    # An as-of Monday scan must not accept a same-day bar from a delayed runner.
+    if raw is not None:
+        raw = raw.loc[raw.index.date < window.weekly_cutoff]
+    data, status = _clean_history(raw)
+    if nse is None or raw is None or not nse.sessions or not symbol.endswith('.NS'):
+        return data, status
+
+    week = nse.week_start
+    date_label = week.isoformat()
+    latest_date, latest = nse.sessions[-1]
+    if symbol not in latest:
+        return data, status
+    if data is not None and data.index[-1].date() >= week:
+        return data, status
+    if data is not None:
+        status = FetchStatus(FETCH_INCOMPLETE_CANDLE, 'latest NSE weekly candle is missing from Yahoo', {
+            'date': date_label, 'latest_returned': data.index[-1].date().isoformat(),
+            'invalid_fields': REQUIRED_COLUMNS, 'invalid_candles': 1,
+            'raw_close': None, 'adjusted_close': None, 'volume': None,
+        })
+    if (status.status != FETCH_INCOMPLETE_CANDLE
+            or status.candle_issue['date'] != date_label
+            or status.candle_issue['invalid_candles'] != 1):
+        return None, status
+
+    # Repair only the latest week. Do not bridge across a missing historical
+    # week, alternate ticker identity, split/dividend basis, or missing session.
+    prior = nse.previous.get(symbol)
+    prior_week = week - timedelta(days=7)
+    if prior is None or not prior_week <= nse.previous_date < week:
+        return None, status
+    previous = raw.loc[raw.index.date == prior_week]
+    current = raw.loc[raw.index.date == week]
+    if (len(previous) != 1 or len(current) > 1
+            or not {'Close', 'Adj Close'}.issubset(previous.columns)
+            or any(day > week for day in raw.index.date)):
+        return None, status
+    previous_close = prior.prices['Close']
+    closes = pd.to_numeric(previous.iloc[0][['Close', 'Adj Close']], errors='coerce')
+    if not all(isclose(value, previous_close, rel_tol=1e-6, abs_tol=0.001) for value in closes):
+        return None, status
+
+    official = []
+    last_session = nse.previous_date
+    for session, session_candles in nse.sessions:
+        candle = session_candles.get(symbol)
+        if (not last_session < session < window.weekly_cutoff
+                or not week <= session < week + timedelta(days=7)
+                or candle is None or candle.isin != prior.isin
+                or not isclose(candle.previous_close, previous_close, rel_tol=1e-6, abs_tol=0.001)):
+            return None, status
+        official.append(candle.prices)
+        previous_close = candle.prices['Close']
+        last_session = session
+
+    # Aggregate actual daily OHLCV, never just use the most recent day's
+    # volume/price range as though it represented the whole week.
+    prices = {
+        'Open': official[0]['Open'], 'High': max(day['High'] for day in official),
+        'Low': min(day['Low'] for day in official), 'Close': official[-1]['Close'],
+        'Adj Close': official[-1]['Close'], 'Volume': sum(day['Volume'] for day in official),
+    }
+    if nse.missing_weekdays:
+        # An archive 404 might be a holiday or a missing file. Require Yahoo's
+        # surviving full-week OHLCV fields to corroborate the official sum and
+        # range before interpreting that absence as a non-trading day.
+        fields = ['Open', 'High', 'Low', 'Volume']
+        if len(current) != 1 or not set(fields).issubset(current.columns):
+            return None, status
+        actual = pd.to_numeric(current.iloc[0][fields], errors='coerce')
+        if not all(isclose(actual[field], prices[field], rel_tol=1e-6, abs_tol=0.001)
+                   for field in fields):
+            return None, status
+
+    timestamp = current.index[0] if len(current) else pd.Timestamp(week, tz=raw.index.tz)
+    patched = pd.concat([raw.drop(index=timestamp, errors='ignore'),
+                         pd.DataFrame([prices], index=[timestamp])])
+    repaired, _ = _clean_history(patched)
+    if repaired is None or repaired.index[-1].date() != week:
+        return None, status
+    issue = {**status.candle_issue, 'nse_completed_through': latest_date.isoformat(),
+             'nse_weekly_sessions': len(official)}
+    return repaired, FetchStatus(FETCH_OK, candle_issue=issue, recovered=True, recovery_source='nse')
+
+
 def _check_symbol(raw, symbol, window, nse):
+    if window.weekly_cutoff is not None:
+        return _check_weekly_symbol(raw, symbol, window, nse)
     data, status = _clean_history(raw, daily_cutoff=window.daily_cutoff)
     if nse is None or raw is None or symbol not in nse.latest:
         return data, status
@@ -245,11 +336,19 @@ def fetch_history_batch(
     histories = {}
     statuses = {}
     incomplete = []
-    nse = load_nse_daily_sessions(window.daily_cutoff) if window.daily_cutoff is not None else None
-    if nse is not None:
-        print(f'NSE official daily fallback ready for {nse.latest_date}', flush=True)
-    elif window.daily_cutoff is not None:
-        print('NSE official daily fallback unavailable', flush=True)
+    nse = None
+    if window.daily_cutoff is not None:
+        nse = load_nse_daily_sessions(window.daily_cutoff)
+        if nse is not None:
+            print(f'NSE official daily fallback ready for {nse.latest_date}', flush=True)
+        else:
+            print('NSE official daily fallback unavailable', flush=True)
+    elif window.weekly_cutoff is not None:
+        nse = load_nse_weekly_sessions(window.weekly_cutoff)
+        if nse is not None:
+            print(f'NSE official weekly fallback ready for {nse.week_start} ({len(nse.sessions)} sessions)', flush=True)
+        else:
+            print('NSE official weekly fallback unavailable', flush=True)
 
     for chunk_number, chunk in enumerate(_chunks(symbol_list, batch_size), 1):
         last_error = None

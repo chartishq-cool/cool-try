@@ -85,3 +85,41 @@ def load_nse_daily_sessions(cutoff):
             if len(completed) == 2:
                 return NseDailySessions(*completed[0], *completed[1])
     return None
+
+
+@dataclass(frozen=True)
+class NseWeeklySessions:
+    """Complete exchange sessions in the latest week, plus its prior close."""
+    week_start: date
+    sessions: tuple[tuple[date, dict[str, NseCandle]], ...]
+    previous_date: date
+    previous: dict[str, NseCandle]
+    missing_weekdays: tuple[date, ...]
+
+
+def load_nse_weekly_sessions(cutoff):
+    """Use only sessions strictly before the scheduled IST cutoff.
+
+    Archive failures abort the recovery. A weekday 404 is ambiguous (holiday
+    versus an unpublished file), so retain those dates for symbol-level checks.
+    """
+    sessions, absent = [], []
+    week_start = None
+    for offset in range(1, 16):
+        session = cutoff - timedelta(days=offset)
+        candles = _download_session(session)
+        if candles is None:
+            return None
+        if not candles:
+            if session.weekday() < 5:
+                absent.append(session)
+            continue
+        if week_start is None:
+            week_start = session - timedelta(days=session.weekday())
+        if session < week_start:
+            return NseWeeklySessions(
+                week_start, tuple(reversed(sessions)), session, candles,
+                tuple(sorted(day for day in absent if week_start <= day < week_start + timedelta(days=7))),
+            )
+        sessions.append((session, candles))
+    return None
