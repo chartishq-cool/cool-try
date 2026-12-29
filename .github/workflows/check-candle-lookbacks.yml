@@ -54,3 +54,6 @@ jobs:
                       assert calculate.call_args.kwargs['anchor_date'] == anchor, timeframe
                       assert scanner.diagnostics['TEST.NS']['periods'][13]['status'] == 'insufficient_history'
           PY
+      - name: Test official NSE weekly candle recovery
+        working-directory: backend
+        run: python -m unittest discover -s tests -p 'test_weekly_nse_recovery.py' -v
