@@ -434,7 +434,6 @@
     "BVCL.NS",
     "BYKE.NS",
     "CALSOFT.NS",
-    "CAMLIN-RE1.NS",
     "CAMLINFINE.NS",
     "CAMPUS.NS",
     "CAMS.NS",
@@ -2673,11 +2672,11 @@
   ],
   "refresh": {
     "source": "https://nsearchives.nseindia.com/content/equities/EQUITY_L.csv",
-    "refreshed_at": "2026-12-31T00:52:11+00:00",
-    "added": [
-      "TITANSEC.NS"
+    "refreshed_at": "2027-01-01T01:10:01+00:00",
+    "added": [],
+    "removed": [
+      "CAMLIN-RE1.NS"
     ],
-    "removed": [],
     "unmapped": []
   }
 }
